@@ -1,0 +1,2454 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nova Browser — Fast Zero-Lag Web Browser</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: ['selector', '[data-theme="dark"], [data-theme="neon"]'],
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Theme tokens */
+    :root,
+    [data-theme="dark"] {
+      --bg-app: #09090d;
+      --bg-chrome: #101016;
+      --bg-toolbar: #16161f;
+      --bg-card: #13131b;
+      --bg-elevated: #1c1c27;
+      --bg-input: #0c0c11;
+      --text-main: #f4f4f6;
+      --text-muted: #9494a3;
+      --border-line: rgba(255, 255, 255, 0.08);
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f3f4f8;
+      --bg-chrome: #e7e9f0;
+      --bg-toolbar: #ffffff;
+      --bg-card: #ffffff;
+      --bg-elevated: #f1f3f9;
+      --bg-input: #f4f5f9;
+      --text-main: #111318;
+      --text-muted: #5c6070;
+      --border-line: rgba(17, 19, 24, 0.1);
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: rgba(79, 70, 229, 0.12);
+    }
+
+    [data-theme="neon"] {
+      --bg-app: #050711;
+      --bg-chrome: #090d1f;
+      --bg-toolbar: #0e142e;
+      --bg-card: #0c1228;
+      --bg-elevated: #151e40;
+      --bg-input: #060916;
+      --text-main: #eef6ff;
+      --text-muted: #8ca3c7;
+      --border-line: rgba(56, 189, 248, 0.16);
+      --accent: #06b6d4;
+      --accent-hover: #22d3ee;
+      --accent-soft: rgba(6, 182, 212, 0.16);
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .nova-chrome {
+      background-color: var(--bg-chrome);
+      border-color: var(--border-line);
+      contain: layout style;
+    }
+
+    .nova-toolbar {
+      background-color: var(--bg-toolbar);
+      border-color: var(--border-line);
+      contain: layout style;
+    }
+
+    .nova-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-line);
+      contain: layout style;
+    }
+
+    .nova-elevated {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-line);
+    }
+
+    .nova-input {
+      background-color: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-line);
+    }
+
+    .nova-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .text-muted-nova {
+      color: var(--text-muted);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.45);
+    }
+
+    /* Curved active tab */
+    .nova-tab {
+      border-radius: 10px 10px 0 0;
+      transition: background-color 0.12s ease, color 0.12s ease;
+      contain: layout style;
+    }
+    .nova-tab.is-active {
+      background-color: var(--bg-toolbar);
+      color: var(--text-main);
+    }
+
+    /* GPU-composited progress sweep */
+    @keyframes novaSweep {
+      0% { transform: scaleX(0); opacity: 1; }
+      65% { transform: scaleX(0.82); opacity: 1; }
+      100% { transform: scaleX(1); opacity: 0; }
+    }
+    .nova-progress-run {
+      transform-origin: left center;
+      animation: novaSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Lightweight hover tooltip */
+    .pin-tip {
+      opacity: 0;
+      transform: translate3d(-50%, 3px, 0);
+      pointer-events: none;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    .pin-wrap:hover .pin-tip {
+      opacity: 1;
+      transform: translate3d(-50%, 0, 0);
+    }
+  </style>
+</head>
+<body class="flex flex-col select-none">
+
+  <!-- ===================================================================== -->
+  <!-- TOP CHROME: TABS, OMNIBOX, PINNED WEBSITES BAR & PROGRESS BAR        -->
+  <!-- ===================================================================== -->
+  <header class="nova-chrome border-b flex-shrink-0 z-30 relative">
+    <!-- Row 1: Tab Switcher, Multi-Tabs, New Tab (+), Nova AI & Account -->
+    <div class="flex items-center gap-1.5 px-2 pt-2 h-11">
+      <!-- Tab Switcher Dropdown Button -->
+      <div class="relative flex-shrink-0">
+        <button
+          id="btn-tab-switcher"
+          type="button"
+          title="All Open Tabs"
+          class="h-8 px-2 rounded-lg flex items-center gap-1 text-xs font-medium text-muted-nova hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+          <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-400"></i>
+          <span id="switcher-tab-count" class="font-mono text-[11px]">1</span>
+          <i data-lucide="chevron-down" class="w-3 h-3"></i>
+        </button>
+
+        <!-- Dropdown Menu -->
+        <div
+          id="tab-switcher-menu"
+          class="hidden absolute left-0 top-9 w-72 max-h-80 overflow-y-auto rounded-2xl nova-card shadow-2xl p-1.5 z-50">
+        </div>
+      </div>
+
+      <!-- Tab Strip -->
+      <div id="tab-strip" class="flex items-center gap-1 overflow-x-auto no-scrollbar flex-1 h-full"></div>
+
+      <!-- New Tab (+) -->
+      <button
+        id="btn-new-tab"
+        type="button"
+        title="New Tab"
+        class="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-muted-nova hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Right Actions: Nova AI Toggle & Nova Account Button -->
+      <div class="flex items-center gap-1.5 flex-shrink-0 pr-1">
+        <button
+          id="btn-toggle-ai"
+          type="button"
+          title="Toggle Nova AI Assistant"
+          class="h-8 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Nova AI</span>
+        </button>
+
+        <div class="relative">
+          <button
+            id="btn-account"
+            type="button"
+            title="Nova Account & Sync"
+            class="h-8 px-2.5 rounded-xl nova-elevated hover:border-indigo-500/40 text-xs font-medium flex items-center gap-2 transition-colors">
+            <span id="account-badge" class="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[11px] font-bold">G</span>
+            <span id="account-label" class="hidden md:inline max-w-[110px] truncate">Sign In</span>
+            <span id="account-sync-dot" class="w-2 h-2 rounded-full bg-zinc-400"></span>
+          </button>
+
+          <!-- Account Quick Popover -->
+          <div
+            id="account-popover"
+            class="hidden absolute right-0 top-10 w-72 rounded-2xl nova-card shadow-2xl p-3.5 z-50 space-y-3">
+            <div class="flex items-center gap-2.5 pb-2.5 border-b border-[var(--border-line)]">
+              <div id="popover-badge" class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-base font-bold flex-shrink-0">G</div>
+              <div class="min-w-0 flex-1">
+                <div id="popover-name" class="text-sm font-bold truncate">Guest Browsing</div>
+                <div id="popover-sub" class="text-[11px] font-mono text-muted-nova truncate">Local browser storage</div>
+              </div>
+            </div>
+            <div class="space-y-1 text-xs">
+              <button id="btn-open-auth-modal" type="button" class="w-full px-3 py-2 rounded-xl hover:bg-indigo-500/15 text-left font-medium flex items-center gap-2 transition-colors">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5 text-indigo-400"></i>
+                <span id="popover-auth-action">Sign In / Create Account</span>
+              </button>
+              <button id="btn-open-account-page" type="button" class="w-full px-3 py-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-left font-medium flex items-center gap-2 transition-colors">
+                <i data-lucide="settings" class="w-3.5 h-3.5 text-indigo-400"></i>
+                <span>Account &amp; Sync Settings</span>
+              </button>
+              <button id="btn-open-sessions-modal" type="button" class="w-full px-3 py-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-left font-medium flex items-center gap-2 transition-colors">
+                <i data-lucide="save" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>Saved Tab Sessions</span>
+              </button>
+              <button id="btn-sign-out" type="button" class="hidden w-full px-3 py-2 rounded-xl hover:bg-rose-500/15 text-rose-400 text-left font-medium flex items-center gap-2 transition-colors">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <span>Sign Out to Guest</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: Navigation Controls, Smart Omnibox & Page Tools -->
+    <div class="nova-toolbar border-t px-2 py-1.5 flex items-center gap-1.5">
+      <div class="flex items-center gap-0.5 flex-shrink-0">
+        <button id="btn-back" type="button" disabled title="Back" class="p-1.5 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30 disabled:pointer-events-none transition-colors">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-forward" type="button" disabled title="Forward" class="p-1.5 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30 disabled:pointer-events-none transition-colors">
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-reload" type="button" title="Reload" class="p-1.5 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+          <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-home" type="button" title="New Tab Home" class="p-1.5 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+          <i data-lucide="home" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Omnibox Form -->
+      <form id="omnibox-form" class="flex-1 relative flex items-center min-w-0">
+        <span id="omnibox-icon-wrap" class="absolute left-2.5 text-muted-nova pointer-events-none flex items-center">
+          <i id="omnibox-icon" data-lucide="search" class="w-3.5 h-3.5 text-indigo-400"></i>
+        </span>
+
+        <input
+          id="omnibox-input"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Search Google or enter a URL (e.g., https://pet-peace.netlify.app)..."
+          class="nova-input w-full h-8 pl-8 pr-24 rounded-xl text-xs sm:text-[13px] font-mono transition-colors"
+        />
+
+        <!-- Omnibox Inline Actions: Bookmark, Pin, External -->
+        <div class="absolute right-1.5 flex items-center gap-0.5">
+          <button
+            id="btn-bookmark"
+            type="button"
+            title="Bookmark Page"
+            class="p-1 rounded-lg text-muted-nova hover:text-amber-400 hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+            <i id="bookmark-icon" data-lucide="star" class="w-3.5 h-3.5"></i>
+          </button>
+          <button
+            id="btn-pin-current"
+            type="button"
+            title="Pin / Unpin Current Site"
+            class="p-1 rounded-lg text-muted-nova hover:text-indigo-400 hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+            <i id="pin-current-icon" data-lucide="pin" class="w-3.5 h-3.5"></i>
+          </button>
+          <a
+            id="btn-open-external"
+            href="about:blank"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open in New Window"
+            class="p-1 rounded-lg text-muted-nova hover:text-emerald-400 hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          </a>
+        </div>
+      </form>
+
+      <!-- Quick Utility Buttons -->
+      <div class="flex items-center gap-1 flex-shrink-0">
+        <button
+          id="btn-quick-sessions"
+          type="button"
+          title="Saved Sessions"
+          class="hidden sm:flex h-8 px-2.5 rounded-lg nova-elevated text-xs font-medium items-center gap-1.5 hover:border-indigo-500/40 transition-colors">
+          <i data-lucide="bookmark-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span>Sessions</span>
+        </button>
+        <button
+          id="btn-cycle-theme"
+          type="button"
+          title="Switch Theme (Dark / Light / Neon)"
+          class="h-8 w-8 rounded-lg nova-elevated flex items-center justify-center hover:border-indigo-500/40 transition-colors">
+          <i id="theme-icon" data-lucide="moon" class="w-3.5 h-3.5 text-indigo-400"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Row 3: Pinned Websites Bar -->
+    <div id="pinned-bar" class="px-2.5 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-[var(--border-line)] text-xs">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- Thin Loading Bar -->
+    <div class="w-full h-[2px] overflow-hidden relative bg-transparent">
+      <div id="loading-progress" class="h-full w-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 scale-x-0 opacity-0"></div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE: TAB VIEWPORTS + NOVA AI ASSISTANT SIDEBAR             -->
+  <!-- ===================================================================== -->
+  <div class="flex-1 flex min-h-0 min-w-0 overflow-hidden relative">
+    <!-- Active Tab Viewport Area -->
+    <main id="viewport-host" class="flex-1 h-full min-w-0 relative overflow-hidden"></main>
+
+    <!-- Nova AI Side Panel -->
+    <aside
+      id="nova-ai-sidebar"
+      class="hidden w-full sm:w-[390px] lg:w-[420px] h-full nova-card border-l flex-col flex-shrink-0 z-20">
+      <!-- AI Header -->
+      <div class="px-3.5 py-2.5 border-b border-[var(--border-line)] flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-7 h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center flex-shrink-0">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs font-bold flex items-center gap-1.5">
+              <span>Nova AI</span>
+              <span id="ai-mode-badge" class="px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 font-mono text-[10px]">Smart</span>
+            </div>
+            <div id="ai-tab-context-line" class="text-[10px] text-muted-nova truncate">Watching active tab</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="btn-ai-fullpage" type="button" title="Open Full Nova AI Tab" class="p-1.5 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5">
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="btn-ai-clear" type="button" title="Clear Chat" class="p-1.5 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="btn-ai-close" type="button" title="Close Panel" class="p-1.5 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- AI Mode & Context Controls -->
+      <div class="px-3 py-2 border-b border-[var(--border-line)] flex items-center justify-between gap-2 text-[11px]">
+        <div class="flex items-center gap-1">
+          <button type="button" data-ai-mode="smart" class="ai-mode-btn px-2 py-1 rounded-lg bg-indigo-600 text-white font-medium">Smart</button>
+          <button type="button" data-ai-mode="coder" class="ai-mode-btn px-2 py-1 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5 font-medium">Coder</button>
+          <button type="button" data-ai-mode="study" class="ai-mode-btn px-2 py-1 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5 font-medium">Study Buddy</button>
+        </div>
+        <button id="btn-ai-context-toggle" type="button" class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium">
+          Tab Context: ON
+        </button>
+      </div>
+
+      <!-- Quick Action Chips -->
+      <div class="px-3 py-1.5 border-b border-[var(--border-line)] flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+        <button type="button" data-ai-prompt="Summarize my current active tab and its saved notes." class="ai-quick-chip px-2.5 py-1 rounded-full nova-elevated whitespace-nowrap hover:border-indigo-500/40">Summarize Tab</button>
+        <button type="button" data-ai-prompt="Give me 3 smart things to do or explore right now based on my open tabs." class="ai-quick-chip px-2.5 py-1 rounded-full nova-elevated whitespace-nowrap hover:border-indigo-500/40">Suggest Next</button>
+        <button type="button" data-ai-prompt="Open PureVoice Studio in a new tab for me." class="ai-quick-chip px-2.5 py-1 rounded-full nova-elevated whitespace-nowrap hover:border-indigo-500/40">Open PureVoice</button>
+        <button type="button" data-ai-prompt="Save a new note inside my active tab reminding me to review this page." class="ai-quick-chip px-2.5 py-1 rounded-full nova-elevated whitespace-nowrap hover:border-indigo-500/40">Add Tab Note</button>
+      </div>
+
+      <!-- Chat Stream -->
+      <div id="ai-messages-list" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs"></div>
+
+      <!-- AI Composer -->
+      <form id="ai-composer-form" class="p-2.5 border-t border-[var(--border-line)] flex items-end gap-2">
+        <textarea
+          id="ai-composer-input"
+          rows="2"
+          placeholder="Ask Nova AI about this tab, code, study topics, or commands..."
+          class="nova-input flex-1 rounded-xl p-2.5 text-xs resize-none leading-relaxed"></textarea>
+        <button
+          type="submit"
+          class="h-9 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1 flex-shrink-0 transition-colors">
+          <i data-lucide="send" class="w-3.5 h-3.5"></i>
+          <span>Send</span>
+        </button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS: SIGN IN / CREATE ACCOUNT & SAVED TAB SESSIONS                 -->
+  <!-- ===================================================================== -->
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="hidden fixed inset-0 bg-black/65 z-50 items-center justify-center p-4">
+    <div class="nova-card w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold">Nova Account</h2>
+          <p class="text-xs text-muted-nova">Sync tabs, notes, checklists, pins &amp; AI chats</p>
+        </div>
+        <button id="btn-close-auth-modal" type="button" class="p-1.5 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-xl nova-input">
+        <button id="auth-tab-signin" type="button" class="py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white">Sign In</button>
+        <button id="auth-tab-signup" type="button" class="py-1.5 rounded-lg text-xs font-semibold text-muted-nova">Create Account</button>
+      </div>
+
+      <!-- Sign In Form -->
+      <form id="signin-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Email or Username</label>
+          <input id="signin-identifier" type="text" required placeholder="alex@nova.app or Alex" class="nova-input w-full h-9 px-3 rounded-xl text-xs" />
+        </div>
+        <button type="submit" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors">
+          Sign In to Nova
+        </button>
+        <div id="saved-accounts-quicklist" class="pt-2 border-t border-[var(--border-line)] space-y-1.5"></div>
+      </form>
+
+      <!-- Create Account Form -->
+      <form id="signup-form" class="hidden space-y-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Display Name</label>
+          <input id="signup-name" type="text" required placeholder="Alex Rivera" class="nova-input w-full h-9 px-3 rounded-xl text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Email</label>
+          <input id="signup-email" type="email" required placeholder="alex@nova.app" class="nova-input w-full h-9 px-3 rounded-xl text-xs" />
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <span class="block text-xs font-medium mb-1">Badge</span>
+            <div id="signup-badge-picker" class="flex items-center gap-1">
+              <button type="button" data-badge="🚀" class="signup-badge-btn w-7 h-7 rounded-lg bg-indigo-600 text-white text-xs">🚀</button>
+              <button type="button" data-badge="⚡" class="signup-badge-btn w-7 h-7 rounded-lg nova-elevated text-xs">⚡</button>
+              <button type="button" data-badge="🎧" class="signup-badge-btn w-7 h-7 rounded-lg nova-elevated text-xs">🎧</button>
+              <button type="button" data-badge="🐾" class="signup-badge-btn w-7 h-7 rounded-lg nova-elevated text-xs">🐾</button>
+            </div>
+          </div>
+          <div>
+            <span class="block text-xs font-medium mb-1">Color</span>
+            <div id="signup-color-picker" class="flex items-center gap-1.5">
+              <button type="button" data-color="#4f46e5" class="signup-color-btn w-6 h-6 rounded-full bg-indigo-600 ring-2 ring-offset-2 ring-indigo-400"></button>
+              <button type="button" data-color="#0891b2" class="signup-color-btn w-6 h-6 rounded-full bg-cyan-600"></button>
+              <button type="button" data-color="#059669" class="signup-color-btn w-6 h-6 rounded-full bg-emerald-600"></button>
+              <button type="button" data-color="#db2777" class="signup-color-btn w-6 h-6 rounded-full bg-pink-600"></button>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors">
+          Create Nova Account
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sessions Modal -->
+  <div id="sessions-modal" class="hidden fixed inset-0 bg-black/65 z-50 items-center justify-center p-4">
+    <div class="nova-card w-full max-w-lg rounded-3xl p-5 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold">Saved Tab Sessions</h2>
+          <p class="text-xs text-muted-nova">Snapshot or restore all open tabs, notes &amp; checklists</p>
+        </div>
+        <button id="btn-close-sessions-modal" type="button" class="p-1.5 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="save-session-form" class="flex items-center gap-2">
+        <input id="session-name-input" type="text" placeholder="Session name (e.g., Creative & Voice Studio)..." class="nova-input flex-1 h-9 px-3 rounded-xl text-xs" />
+        <button type="submit" class="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex-shrink-0">
+          Save Current Tabs
+        </button>
+      </form>
+
+      <div id="sessions-list-container" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="nova-toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-zinc-900 text-white border border-white/10 text-xs font-medium shadow-xl opacity-0 pointer-events-none transition-opacity duration-150 z-50 flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+    <span id="nova-toast-msg">Ready</span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SINGLE SELF-CONTAINED INITIALIZATION BLOCK WITH SAFE TRY/CATCH        -->
+  <!-- ===================================================================== -->
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        // -------------------------------------------------------------------
+        // 1. SAFE STORAGE & DOM HELPERS
+        // -------------------------------------------------------------------
+        function safeGetItem(key, fallback = null) {
+          try {
+            const val = window.localStorage.getItem(key);
+            return val === null ? fallback : val;
+          } catch (_) {
+            return fallback;
+          }
+        }
+
+        function safeSetItem(key, value) {
+          try {
+            window.localStorage.setItem(key, String(value));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+
+        function safeGetJSON(key, fallback) {
+          try {
+            const raw = safeGetItem(key, null);
+            if (!raw) return fallback;
+            return JSON.parse(raw);
+          } catch (_) {
+            return fallback;
+          }
+        }
+
+        function safeSetJSON(key, value) {
+          try {
+            return safeSetItem(key, JSON.stringify(value));
+          } catch (_) {
+            return false;
+          }
+        }
+
+        function $(id) {
+          try {
+            return document.getElementById(id);
+          } catch (_) {
+            return null;
+          }
+        }
+
+        function refreshIcons() {
+          try {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+              window.lucide.createIcons();
+            }
+          } catch (_) {}
+        }
+
+        function escapeHtml(str) {
+          return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        function escapeAttr(str) {
+          return escapeHtml(str).replace(/`/g, '&#96;');
+        }
+
+        let toastTimer = null;
+        function showToast(message) {
+          try {
+            const toast = $('nova-toast');
+            const msgEl = $('nova-toast-msg');
+            if (!toast || !msgEl) return;
+            msgEl.textContent = String(message || '');
+            toast.classList.remove('opacity-0');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+              toast.classList.add('opacity-0');
+            }, 2200);
+          } catch (_) {}
+        }
+
+        // -------------------------------------------------------------------
+        // 2. DEFAULT DATA & STATE ARCHITECTURE
+        // -------------------------------------------------------------------
+        const DEFAULT_PINS = [
+          {
+            id: 'pin-google',
+            name: 'Google',
+            url: 'https://www.google.com/search?igu=1',
+            icon: 'search',
+            color: '#4285F4'
+          },
+          {
+            id: 'pin-youtube',
+            name: 'YouTube',
+            url: 'https://www.youtube.com',
+            icon: 'play-square',
+            color: '#FF0000'
+          },
+          {
+            id: 'pin-whatsapp',
+            name: 'WhatsApp',
+            url: 'https://web.whatsapp.com',
+            icon: 'message-circle',
+            color: '#25D366'
+          },
+          {
+            id: 'pin-petpeace',
+            name: 'Pet Peace',
+            url: 'https://pet-peace.netlify.app',
+            icon: 'heart',
+            color: '#f59e0b'
+          },
+          {
+            id: 'pin-purevoice',
+            name: 'PureVoice Studio',
+            url: 'https://purevoice-studio-v2-1jwq.netlify.app',
+            icon: 'mic',
+            color: '#8b5cf6'
+          }
+        ];
+
+        const KNOWN_FRAME_BLOCKED = [
+          'youtube.com',
+          'youtu.be',
+          'web.whatsapp.com',
+          'whatsapp.com',
+          'github.com',
+          'x.com',
+          'twitter.com',
+          'instagram.com',
+          'facebook.com',
+          'linkedin.com',
+          'reddit.com',
+          'netflix.com',
+          'discord.com'
+        ];
+
+        function createDefaultTabData(url = 'nova://newtab') {
+          return {
+            notes: '',
+            checklist: [],
+            draftInput: '',
+            scrollY: 0,
+            createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            url
+          };
+        }
+
+        function createTabObject(url = 'nova://newtab', title = null, savedTabData = null) {
+          const cleanUrl = normalizeUrl(url);
+          const id = 'tab-' + Math.random().toString(36).slice(2, 9);
+          const tabData = savedTabData && typeof savedTabData === 'object'
+            ? {
+                notes: String(savedTabData.notes || ''),
+                checklist: Array.isArray(savedTabData.checklist) ? savedTabData.checklist : [],
+                draftInput: String(savedTabData.draftInput || ''),
+                scrollY: Number(savedTabData.scrollY || 0),
+                createdAt: savedTabData.createdAt || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                url: cleanUrl
+              }
+            : createDefaultTabData(cleanUrl);
+
+          return {
+            id,
+            url: cleanUrl,
+            title: title || deriveTitle(cleanUrl),
+            history: [cleanUrl],
+            historyIndex: 0,
+            tabData
+          };
+        }
+
+        const state = {
+          currentUserId: safeGetItem('nova_active_user_id', null),
+          theme: safeGetItem('nova_theme', 'dark'),
+          pinnedSites: [],
+          bookmarks: [],
+          history: [],
+          tabs: [],
+          activeTabId: null,
+          savedSessions: [],
+          aiPanelOpen: false,
+          aiMode: 'smart',
+          aiIncludeContext: true,
+          aiMessages: [],
+          geminiApiKey: safeGetItem('nova_gemini_api_key', ''),
+          selectedSignupBadge: '🚀',
+          selectedSignupColor: '#4f46e5',
+          isSavingTimer: null,
+          isDirty: false,
+          lastSnapshotHash: ''
+        };
+
+        // -------------------------------------------------------------------
+        // 3. URL & METADATA HELPERS
+        // -------------------------------------------------------------------
+        function normalizeUrl(raw) {
+          const text = String(raw || '').trim();
+          if (!text) return 'nova://newtab';
+          if (text.startsWith('nova://')) return text.toLowerCase();
+          if (/^https?:\/\//i.test(text)) return text;
+          if (/^localhost(:\d+)?/i.test(text)) return 'http://' + text;
+          if (!text.includes(' ') && text.includes('.') && !text.startsWith('.')) {
+            return 'https://' + text;
+          }
+          return 'https://www.google.com/search?igu=1&q=' + encodeURIComponent(text);
+        }
+
+        function deriveTitle(url) {
+          if (url === 'nova://newtab') return 'New Tab';
+          if (url === 'nova://ai') return 'Nova AI Studio';
+          if (url === 'nova://account') return 'Nova Account';
+          if (url === 'nova://sessions') return 'Saved Sessions';
+          if (url.startsWith('nova://')) return url.replace('nova://', 'Nova: ');
+
+          const lower = url.toLowerCase();
+          if (lower.includes('pet-peace.netlify.app')) return 'Pet Peace';
+          if (lower.includes('purevoice-studio-v2-1jwq.netlify.app')) return 'PureVoice Studio';
+          if (lower.includes('youtube.com') || lower.includes('youtu.be')) return 'YouTube';
+          if (lower.includes('web.whatsapp.com')) return 'WhatsApp';
+
+          try {
+            const parsed = new URL(url);
+            if (parsed.hostname.includes('google') && parsed.searchParams.get('q')) {
+              return parsed.searchParams.get('q') + ' — Google';
+            }
+            return parsed.hostname.replace(/^www\./, '');
+          } catch (_) {
+            return url;
+          }
+        }
+
+        function isLikelyFrameBlocked(url) {
+          if (!url || url.startsWith('nova://')) return false;
+          try {
+            const host = new URL(url).hostname.toLowerCase();
+            return KNOWN_FRAME_BLOCKED.some(domain => host === domain || host.endsWith('.' + domain));
+          } catch (_) {
+            return false;
+          }
+        }
+
+        function getActiveTab() {
+          return state.tabs.find(t => t.id === state.activeTabId) || state.tabs[0] || null;
+        }
+
+        // -------------------------------------------------------------------
+        // 4. ACCOUNTS & DEBOUNCED PERSISTENCE
+        // -------------------------------------------------------------------
+        function getAccounts() {
+          const list = safeGetJSON('nova_accounts_v1', []);
+          return Array.isArray(list) ? list : [];
+        }
+
+        function setAccounts(list) {
+          safeSetJSON('nova_accounts_v1', Array.isArray(list) ? list : []);
+        }
+
+        function getCurrentUser() {
+          if (!state.currentUserId) return null;
+          return getAccounts().find(a => a.id === state.currentUserId) || null;
+        }
+
+        function buildProfilePayload() {
+          return {
+            theme: state.theme,
+            pinnedSites: state.pinnedSites,
+            bookmarks: state.bookmarks,
+            history: state.history.slice(0, 100),
+            savedSessions: state.savedSessions,
+            aiMessages: state.aiMessages.slice(-40),
+            activeTabId: state.activeTabId,
+            tabs: state.tabs.map(t => ({
+              id: t.id,
+              url: t.url,
+              title: t.title,
+              history: Array.isArray(t.history) ? t.history.slice(-25) : [t.url],
+              historyIndex: typeof t.historyIndex === 'number' ? t.historyIndex : 0,
+              tabData: t.tabData || createDefaultTabData(t.url)
+            }))
+          };
+        }
+
+        function flushSaveNow() {
+          try {
+            state.isDirty = false;
+            if (state.isSavingTimer) {
+              clearTimeout(state.isSavingTimer);
+              state.isSavingTimer = null;
+            }
+
+            const payload = buildProfilePayload();
+            const hash = JSON.stringify(payload);
+            if (hash === state.lastSnapshotHash) return;
+            state.lastSnapshotHash = hash;
+
+            safeSetItem('nova_theme', state.theme);
+            safeSetItem('nova_gemini_api_key', state.geminiApiKey || '');
+
+            if (state.currentUserId) {
+              safeSetItem('nova_active_user_id', state.currentUserId);
+              const accounts = getAccounts();
+              const idx = accounts.findIndex(a => a.id === state.currentUserId);
+              if (idx !== -1) {
+                accounts[idx].data = payload;
+                setAccounts(accounts);
+                return;
+              }
+            }
+
+            safeSetJSON('nova_guest_data_v1', payload);
+          } catch (_) {}
+        }
+
+        function scheduleSave(immediate = false) {
+          state.isDirty = true;
+          if (immediate) {
+            flushSaveNow();
+            return;
+          }
+          if (!state.isSavingTimer) {
+            state.isSavingTimer = setTimeout(() => {
+              flushSaveNow();
+            }, 260);
+          }
+        }
+
+        window.addEventListener('beforeunload', () => {
+          if (state.isDirty) flushSaveNow();
+        });
+
+        function applyProfileData(data) {
+          const src = data && typeof data === 'object' ? data : {};
+          state.theme = ['dark', 'light', 'neon'].includes(src.theme) ? src.theme : 'dark';
+          state.pinnedSites = Array.isArray(src.pinnedSites) && src.pinnedSites.length > 0
+            ? src.pinnedSites
+            : DEFAULT_PINS.map(p => ({ ...p }));
+          state.bookmarks = Array.isArray(src.bookmarks) ? src.bookmarks : [];
+          state.history = Array.isArray(src.history) ? src.history : [];
+          state.savedSessions = Array.isArray(src.savedSessions) ? src.savedSessions : [];
+          state.aiMessages = Array.isArray(src.aiMessages) && src.aiMessages.length > 0
+            ? src.aiMessages
+            : [
+                {
+                  role: 'assistant',
+                  text: 'Hey! I am **Nova AI**. Ask me anything, summarize your current tab, write code, or tell me to open a site or save a tab note.'
+                }
+              ];
+
+          if (Array.isArray(src.tabs) && src.tabs.length > 0) {
+            state.tabs = src.tabs.map(raw => {
+              const t = createTabObject(raw.url || 'nova://newtab', raw.title || null, raw.tabData || null);
+              if (raw.id) t.id = String(raw.id);
+              if (Array.isArray(raw.history) && raw.history.length > 0) {
+                t.history = raw.history;
+                t.historyIndex = Math.max(0, Math.min(raw.history.length - 1, Number(raw.historyIndex || 0)));
+              }
+              return t;
+            });
+            state.activeTabId = state.tabs.some(t => t.id === src.activeTabId)
+              ? src.activeTabId
+              : state.tabs[0].id;
+          } else {
+            const firstTab = createTabObject('nova://newtab', 'New Tab');
+            state.tabs = [firstTab];
+            state.activeTabId = firstTab.id;
+          }
+
+          state.lastSnapshotHash = JSON.stringify(buildProfilePayload());
+        }
+
+        function loadCurrentProfile() {
+          const user = getCurrentUser();
+          if (user && user.data) {
+            applyProfileData(user.data);
+          } else {
+            state.currentUserId = null;
+            safeSetItem('nova_active_user_id', '');
+            const guestData = safeGetJSON('nova_guest_data_v1', null);
+            applyProfileData(guestData);
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // 5. THEME & CHROME RENDERING
+        // -------------------------------------------------------------------
+        function applyTheme(themeName) {
+          const valid = ['dark', 'light', 'neon'].includes(themeName) ? themeName : 'dark';
+          state.theme = valid;
+          document.documentElement.setAttribute('data-theme', valid);
+
+          const icon = $('theme-icon');
+          if (icon) {
+            icon.setAttribute('data-lucide', valid === 'light' ? 'sun' : valid === 'neon' ? 'zap' : 'moon');
+          }
+          refreshIcons();
+          scheduleSave(false);
+        }
+
+        function cycleTheme() {
+          const order = ['dark', 'light', 'neon'];
+          const next = order[(order.indexOf(state.theme) + 1) % order.length];
+          applyTheme(next);
+          showToast('Theme: ' + next.toUpperCase());
+        }
+
+        function triggerLoadingSweep() {
+          const bar = $('loading-progress');
+          if (!bar) return;
+          bar.classList.remove('nova-progress-run');
+          void bar.offsetWidth;
+          bar.classList.add('nova-progress-run');
+        }
+
+        function renderTabs() {
+          const strip = $('tab-strip');
+          const countEl = $('switcher-tab-count');
+          if (countEl) countEl.textContent = String(state.tabs.length);
+          if (!strip) return;
+
+          const frag = document.createDocumentFragment();
+          state.tabs.forEach(tab => {
+            const active = tab.id === state.activeTabId;
+            const btn = document.createElement('div');
+            btn.className = `nova-tab group flex items-center gap-2 px-3 h-8 min-w-[125px] max-w-[205px] cursor-pointer text-xs font-medium flex-shrink-0 ${
+              active ? 'is-active shadow-xs' : 'text-muted-nova hover:bg-black/5 dark:hover:bg-white/5'
+            }`;
+            btn.innerHTML = `
+              <i data-lucide="${tab.url.startsWith('nova://') ? 'sparkles' : 'globe'}" class="w-3.5 h-3.5 flex-shrink-0 ${active ? 'text-indigo-400' : 'opacity-70'}"></i>
+              <span class="truncate flex-1">${escapeHtml(tab.title)}</span>
+              <button type="button" data-close-tab="${escapeAttr(tab.id)}" title="Close Tab" class="opacity-65 group-hover:opacity-100 p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            `;
+
+            btn.addEventListener('click', (e) => {
+              const closeTarget = e.target.closest('[data-close-tab]');
+              if (closeTarget) {
+                e.stopPropagation();
+                closeTab(closeTarget.getAttribute('data-close-tab'));
+                return;
+              }
+              switchTab(tab.id);
+            });
+
+            frag.appendChild(btn);
+          });
+
+          strip.replaceChildren(frag);
+          refreshIcons();
+        }
+
+        function renderTabSwitcherMenu() {
+          const menu = $('tab-switcher-menu');
+          if (!menu) return;
+          const frag = document.createDocumentFragment();
+
+          state.tabs.forEach(tab => {
+            const isCurrent = tab.id === state.activeTabId;
+            const row = document.createElement('div');
+            row.className = `flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl cursor-pointer text-xs ${
+              isCurrent ? 'bg-indigo-500/15 font-semibold' : 'hover:bg-black/5 dark:hover:bg-white/5'
+            }`;
+            row.innerHTML = `
+              <div class="min-w-0 flex-1">
+                <div class="truncate">${escapeHtml(tab.title)}</div>
+                <div class="text-[10px] font-mono text-muted-nova truncate">${escapeHtml(tab.url)}</div>
+              </div>
+              <button type="button" data-menu-close="${escapeAttr(tab.id)}" class="p-1 rounded text-muted-nova hover:text-rose-400">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            `;
+            row.addEventListener('click', (e) => {
+              const closeBtn = e.target.closest('[data-menu-close]');
+              if (closeBtn) {
+                e.stopPropagation();
+                closeTab(closeBtn.getAttribute('data-menu-close'));
+                renderTabSwitcherMenu();
+                return;
+              }
+              switchTab(tab.id);
+              menu.classList.add('hidden');
+            });
+            frag.appendChild(row);
+          });
+
+          menu.replaceChildren(frag);
+          refreshIcons();
+        }
+
+        function renderPinnedBar() {
+          const bar = $('pinned-bar');
+          if (!bar) return;
+
+          const frag = document.createDocumentFragment();
+
+          state.pinnedSites.forEach(pin => {
+            const wrap = document.createElement('div');
+            wrap.className = 'pin-wrap relative flex-shrink-0';
+            wrap.innerHTML = `
+              <button type="button" data-pin-url="${escapeAttr(pin.url)}" class="h-7 px-2.5 rounded-lg nova-elevated hover:border-indigo-500/40 flex items-center gap-1.5 text-xs font-medium transition-colors">
+                <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color:${escapeAttr(pin.color || '#6366f1')}"></span>
+                <span>${escapeHtml(pin.name)}</span>
+              </button>
+              <div class="pin-tip absolute left-1/2 top-full mt-1 px-2 py-1 rounded-md bg-zinc-900 text-white text-[10px] font-mono whitespace-nowrap z-40 shadow-lg">
+                ${escapeHtml(pin.url)}
+              </div>
+            `;
+            wrap.querySelector('button').addEventListener('click', () => {
+              openOrNavigatePin(pin.url, pin.name);
+            });
+            frag.appendChild(wrap);
+          });
+
+          // Add Custom Pin button
+          const addPinBtn = document.createElement('button');
+          addPinBtn.type = 'button';
+          addPinBtn.className = 'h-7 px-2.5 rounded-lg border border-dashed border-[var(--border-line)] text-muted-nova hover:text-indigo-400 flex items-center gap-1 text-xs flex-shrink-0 transition-colors';
+          addPinBtn.innerHTML = `<i data-lucide="plus" class="w-3 h-3"></i><span>Pin Site</span>`;
+          addPinBtn.addEventListener('click', () => {
+            const tab = getActiveTab();
+            const currentUrl = tab && !tab.url.startsWith('nova://') ? tab.url : '';
+            const entered = window.prompt('Enter website URL to pin:', currentUrl || 'https://');
+            if (!entered) return;
+            const clean = normalizeUrl(entered);
+            const defaultName = deriveTitle(clean);
+            const label = window.prompt('Pin label:', defaultName) || defaultName;
+            addPinnedSite(label.trim(), clean);
+          });
+          frag.appendChild(addPinBtn);
+
+          bar.replaceChildren(frag);
+          refreshIcons();
+        }
+
+        function addPinnedSite(name, url) {
+          const cleanUrl = normalizeUrl(url);
+          if (state.pinnedSites.some(p => p.url === cleanUrl)) {
+            showToast('Already pinned');
+            return;
+          }
+          state.pinnedSites.push({
+            id: 'pin-' + Date.now().toString(36),
+            name: name || deriveTitle(cleanUrl),
+            url: cleanUrl,
+            icon: 'globe',
+            color: '#6366f1'
+          });
+          renderPinnedBar();
+          scheduleSave(true);
+          showToast('Pinned ' + (name || deriveTitle(cleanUrl)));
+        }
+
+        function openOrNavigatePin(url, title) {
+          const tab = getActiveTab();
+          if (!tab) {
+            createNewTab(url, title);
+            return;
+          }
+          if (tab.url === 'nova://newtab') {
+            navigateActiveTab(url, title);
+          } else {
+            createNewTab(url, title);
+          }
+        }
+
+        function updateToolbarState() {
+          const tab = getActiveTab();
+          if (!tab) return;
+
+          const backBtn = $('btn-back');
+          const fwdBtn = $('btn-forward');
+          const omniInput = $('omnibox-input');
+          const omniIcon = $('omnibox-icon');
+          const bmIcon = $('bookmark-icon');
+          const pinIcon = $('pin-current-icon');
+          const extLink = $('btn-open-external');
+
+          if (backBtn) backBtn.disabled = tab.historyIndex <= 0;
+          if (fwdBtn) fwdBtn.disabled = tab.historyIndex >= tab.history.length - 1;
+
+          if (omniInput && document.activeElement !== omniInput) {
+            omniInput.value = tab.url === 'nova://newtab' ? '' : tab.url;
+          }
+
+          if (omniIcon) {
+            if (tab.url.startsWith('nova://')) {
+              omniIcon.setAttribute('data-lucide', 'sparkles');
+              omniIcon.className = 'w-3.5 h-3.5 text-indigo-400';
+            } else if (tab.url.startsWith('https://')) {
+              omniIcon.setAttribute('data-lucide', 'lock');
+              omniIcon.className = 'w-3.5 h-3.5 text-emerald-400';
+            } else {
+              omniIcon.setAttribute('data-lucide', 'globe');
+              omniIcon.className = 'w-3.5 h-3.5 text-muted-nova';
+            }
+          }
+
+          const isBookmarked = state.bookmarks.some(b => b.url === tab.url);
+          if (bmIcon) {
+            bmIcon.classList.toggle('fill-amber-400', isBookmarked);
+            bmIcon.classList.toggle('text-amber-400', isBookmarked);
+          }
+
+          const isPinned = state.pinnedSites.some(p => p.url === tab.url);
+          if (pinIcon) {
+            pinIcon.classList.toggle('text-indigo-400', isPinned);
+          }
+
+          if (extLink) {
+            extLink.href = tab.url.startsWith('nova://') ? 'about:blank' : tab.url;
+            extLink.classList.toggle('opacity-40', tab.url.startsWith('nova://'));
+          }
+
+          updateAiContextHeader();
+          refreshIcons();
+        }
+
+        function updateAccountChrome() {
+          const user = getCurrentUser();
+          const badgeEl = $('account-badge');
+          const labelEl = $('account-label');
+          const dotEl = $('account-sync-dot');
+          const popBadge = $('popover-badge');
+          const popName = $('popover-name');
+          const popSub = $('popover-sub');
+          const popAuthAction = $('popover-auth-action');
+          const signOutBtn = $('btn-sign-out');
+
+          if (user) {
+            if (badgeEl) {
+              badgeEl.textContent = user.badge || 'N';
+              badgeEl.style.backgroundColor = user.color || '#4f46e5';
+            }
+            if (labelEl) labelEl.textContent = user.name;
+            if (dotEl) dotEl.className = 'w-2 h-2 rounded-full bg-emerald-400';
+            if (popBadge) {
+              popBadge.textContent = user.badge || 'N';
+              popBadge.style.backgroundColor = user.color || '#4f46e5';
+            }
+            if (popName) popName.textContent = user.name;
+            if (popSub) popSub.textContent = user.email;
+            if (popAuthAction) popAuthAction.textContent = 'Switch Account';
+            if (signOutBtn) signOutBtn.classList.remove('hidden');
+          } else {
+            if (badgeEl) {
+              badgeEl.textContent = 'G';
+              badgeEl.style.backgroundColor = '#4f46e5';
+            }
+            if (labelEl) labelEl.textContent = 'Sign In';
+            if (dotEl) dotEl.className = 'w-2 h-2 rounded-full bg-zinc-400';
+            if (popBadge) {
+              popBadge.textContent = 'G';
+              popBadge.style.backgroundColor = '#4f46e5';
+            }
+            if (popName) popName.textContent = 'Guest Browsing';
+            if (popSub) popSub.textContent = 'Saved locally on this device';
+            if (popAuthAction) popAuthAction.textContent = 'Sign In / Create Account';
+            if (signOutBtn) signOutBtn.classList.add('hidden');
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // 6. TAB NAVIGATION & VIEWPORT RENDERING
+        // -------------------------------------------------------------------
+        function recordHistoryEntry(url, title) {
+          if (!url || url === 'nova://newtab') return;
+          state.history.unshift({
+            url,
+            title: title || deriveTitle(url),
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          });
+          if (state.history.length > 100) state.history.length = 100;
+        }
+
+        function createNewTab(url = 'nova://newtab', customTitle = null) {
+          const tab = createTabObject(url, customTitle);
+          state.tabs.push(tab);
+          state.activeTabId = tab.id;
+          triggerLoadingSweep();
+          if (tab.url !== 'nova://newtab') {
+            recordHistoryEntry(tab.url, tab.title);
+          }
+          renderTabs();
+          renderActiveViewport(true);
+          updateToolbarState();
+          scheduleSave(true);
+          return tab;
+        }
+
+        function closeTab(tabId) {
+          const idx = state.tabs.findIndex(t => t.id === tabId);
+          if (idx === -1) return;
+
+          const existingNode = $('vp-' + tabId);
+          if (existingNode) existingNode.remove();
+
+          state.tabs.splice(idx, 1);
+
+          if (state.tabs.length === 0) {
+            const fresh = createTabObject('nova://newtab', 'New Tab');
+            state.tabs.push(fresh);
+            state.activeTabId = fresh.id;
+          } else if (state.activeTabId === tabId) {
+            const fallbackTab = state.tabs[Math.min(idx, state.tabs.length - 1)];
+            state.activeTabId = fallbackTab.id;
+          }
+
+          renderTabs();
+          renderActiveViewport(false);
+          updateToolbarState();
+          scheduleSave(true);
+        }
+
+        function switchTab(tabId) {
+          if (!state.tabs.some(t => t.id === tabId)) return;
+          state.activeTabId = tabId;
+          renderTabs();
+          renderActiveViewport(false);
+          updateToolbarState();
+          scheduleSave(false);
+        }
+
+        function navigateActiveTab(rawInput, customTitle = null) {
+          const tab = getActiveTab();
+          if (!tab) return;
+          const cleanUrl = normalizeUrl(rawInput);
+          tab.url = cleanUrl;
+          tab.title = customTitle || deriveTitle(cleanUrl);
+          if (!tab.tabData) tab.tabData = createDefaultTabData(cleanUrl);
+          tab.tabData.url = cleanUrl;
+
+          tab.history = tab.history.slice(0, tab.historyIndex + 1);
+          tab.history.push(cleanUrl);
+          tab.historyIndex = tab.history.length - 1;
+
+          triggerLoadingSweep();
+          if (cleanUrl !== 'nova://newtab') {
+            recordHistoryEntry(cleanUrl, tab.title);
+          }
+
+          renderTabs();
+          renderActiveViewport(true);
+          updateToolbarState();
+          scheduleSave(true);
+        }
+
+        function goBack() {
+          const tab = getActiveTab();
+          if (!tab || tab.historyIndex <= 0) return;
+          tab.historyIndex--;
+          const prevUrl = tab.history[tab.historyIndex];
+          tab.url = prevUrl;
+          tab.title = deriveTitle(prevUrl);
+          triggerLoadingSweep();
+          renderTabs();
+          renderActiveViewport(true);
+          updateToolbarState();
+          scheduleSave(false);
+        }
+
+        function goForward() {
+          const tab = getActiveTab();
+          if (!tab || tab.historyIndex >= tab.history.length - 1) return;
+          tab.historyIndex++;
+          const nextUrl = tab.history[tab.historyIndex];
+          tab.url = nextUrl;
+          tab.title = deriveTitle(nextUrl);
+          triggerLoadingSweep();
+          renderTabs();
+          renderActiveViewport(true);
+          updateToolbarState();
+          scheduleSave(false);
+        }
+
+        function reloadActiveTab() {
+          const tab = getActiveTab();
+          if (!tab) return;
+          triggerLoadingSweep();
+          renderActiveViewport(true);
+        }
+
+        function renderActiveViewport(forceRebuild = false) {
+          const host = $('viewport-host');
+          const tab = getActiveTab();
+          if (!host || !tab) return;
+
+          Array.from(host.children).forEach(child => {
+            child.classList.add('hidden');
+          });
+
+          let vp = $('vp-' + tab.id);
+          if (vp && forceRebuild) {
+            vp.remove();
+            vp = null;
+          }
+
+          if (!vp) {
+            vp = document.createElement('div');
+            vp.id = 'vp-' + tab.id;
+            vp.className = 'w-full h-full overflow-y-auto';
+
+            if (tab.url === 'nova://newtab') {
+              vp.innerHTML = buildNewTabHtml(tab);
+              bindNewTabEvents(vp, tab);
+            } else if (tab.url === 'nova://ai') {
+              vp.innerHTML = buildFullAiTabHtml();
+              bindFullAiTabEvents(vp);
+            } else if (tab.url === 'nova://account') {
+              vp.innerHTML = buildAccountTabHtml();
+              bindAccountTabEvents(vp);
+            } else if (tab.url === 'nova://sessions') {
+              vp.innerHTML = buildSessionsTabHtml();
+              bindSessionsTabEvents(vp);
+            } else {
+              vp.innerHTML = buildExternalFrameHtml(tab);
+              bindExternalFrameEvents(vp, tab);
+            }
+
+            host.appendChild(vp);
+          }
+
+          vp.classList.remove('hidden');
+          if (tab.tabData && typeof tab.tabData.scrollY === 'number') {
+            vp.scrollTop = tab.tabData.scrollY;
+          }
+          vp.addEventListener('scroll', () => {
+            if (tab.tabData) {
+              tab.tabData.scrollY = vp.scrollTop;
+              scheduleSave(false);
+            }
+          }, { passive: true });
+
+          refreshIcons();
+        }
+
+        // -------------------------------------------------------------------
+        // 7. NEW TAB SPEED-DIAL & PER-TAB NOTES / CHECKLIST
+        // -------------------------------------------------------------------
+        function buildNewTabHtml(tab) {
+          const data = tab.tabData || createDefaultTabData(tab.url);
+          const now = new Date();
+          const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
+          const pinCards = state.pinnedSites.map(pin => `
+            <button type="button" data-dial-url="${escapeAttr(pin.url)}" data-dial-name="${escapeAttr(pin.name)}" class="nova-card hover:border-indigo-500/50 rounded-2xl p-3.5 flex flex-col items-start gap-2 text-left transition-colors">
+              <div class="w-8 h-8 rounded-xl flex items-center justify-center text-white text-xs font-bold" style="background-color:${escapeAttr(pin.color || '#6366f1')}">
+                ${escapeHtml((pin.name || 'W').slice(0, 2).toUpperCase())}
+              </div>
+              <div class="min-w-0 w-full">
+                <div class="text-xs font-semibold truncate">${escapeHtml(pin.name)}</div>
+                <div class="text-[10px] font-mono text-muted-nova truncate">${escapeHtml(pin.url)}</div>
+              </div>
+            </button>
+          `).join('');
+
+          const checklistItems = (data.checklist || []).map((item, i) => `
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl nova-input text-xs">
+              <label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                <input type="checkbox" data-check-idx="${i}" ${item.done ? 'checked' : ''} class="rounded accent-indigo-500" />
+                <span class="truncate ${item.done ? 'line-through opacity-55' : ''}">${escapeHtml(item.text)}</span>
+              </label>
+              <button type="button" data-del-check="${i}" class="text-muted-nova hover:text-rose-400">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          `).join('');
+
+          return `
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+              <!-- Clock & Search Hero -->
+              <div class="text-center space-y-3">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full nova-elevated text-xs font-mono">
+                  <span>${escapeHtml(timeStr)}</span>
+                  <span class="opacity-40">•</span>
+                  <span class="text-muted-nova">${escapeHtml(dateStr)}</span>
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-bold tracking-tight">Nova Browser</h1>
+                <form data-newtab-search class="max-w-xl mx-auto flex items-center gap-2 pt-1">
+                  <input type="text" data-draft-search value="${escapeAttr(data.draftInput || '')}" placeholder="Search Google or type any URL..." class="nova-input flex-1 h-11 px-4 rounded-2xl text-xs sm:text-sm font-mono" />
+                  <button type="submit" class="h-11 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition-colors">
+                    Go
+                  </button>
+                </form>
+              </div>
+
+              <!-- Pinned Speed-Dial -->
+              <section class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-xs font-bold uppercase tracking-wider text-muted-nova">Pinned Websites</h2>
+                  <span class="text-[11px] text-muted-nova">${state.pinnedSites.length} pinned</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                  ${pinCards}
+                </div>
+              </section>
+
+              <!-- Inside-Tab Persistent Notes & Checklist -->
+              <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="nova-card rounded-2xl p-4 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold flex items-center gap-1.5">
+                      <i data-lucide="notebook-pen" class="w-3.5 h-3.5 text-indigo-400"></i>
+                      <span>This Tab's Notes</span>
+                    </span>
+                    <span class="text-[10px] font-mono text-emerald-400">Auto-saved</span>
+                  </div>
+                  <textarea data-tab-notes rows="5" placeholder="Write notes saved specifically inside this tab..." class="nova-input w-full rounded-xl p-2.5 text-xs leading-relaxed resize-none">${escapeHtml(data.notes || '')}</textarea>
+                </div>
+
+                <div class="nova-card rounded-2xl p-4 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold flex items-center gap-1.5">
+                      <i data-lucide="check-square" class="w-3.5 h-3.5 text-emerald-400"></i>
+                      <span>This Tab's Checklist</span>
+                    </span>
+                    <span class="text-[10px] font-mono text-muted-nova">${(data.checklist || []).length} items</span>
+                  </div>
+                  <form data-checklist-form class="flex items-center gap-1.5">
+                    <input type="text" data-checklist-input placeholder="Add a task for this tab..." class="nova-input flex-1 h-8 px-3 rounded-xl text-xs" />
+                    <button type="submit" class="h-8 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Add</button>
+                  </form>
+                  <div class="space-y-1.5 max-h-36 overflow-y-auto">
+                    ${checklistItems || '<div class="text-xs text-muted-nova py-2">No items in this tab yet.</div>'}
+                  </div>
+                </div>
+              </section>
+            </div>
+          `;
+        }
+
+        function bindNewTabEvents(vp, tab) {
+          const searchForm = vp.querySelector('[data-newtab-search]');
+          const searchInput = vp.querySelector('[data-draft-search]');
+          const notesArea = vp.querySelector('[data-tab-notes]');
+          const checkForm = vp.querySelector('[data-checklist-form]');
+          const checkInput = vp.querySelector('[data-checklist-input]');
+
+          if (searchInput) {
+            searchInput.addEventListener('input', () => {
+              tab.tabData.draftInput = searchInput.value;
+              scheduleSave(false);
+            });
+          }
+
+          if (searchForm && searchInput) {
+            searchForm.addEventListener('submit', (e) => {
+              e.preventDefault();
+              tab.tabData.draftInput = '';
+              navigateActiveTab(searchInput.value);
+            });
+          }
+
+          vp.querySelectorAll('[data-dial-url]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              navigateActiveTab(btn.getAttribute('data-dial-url'), btn.getAttribute('data-dial-name'));
+            });
+          });
+
+          if (notesArea) {
+            notesArea.addEventListener('input', () => {
+              tab.tabData.notes = notesArea.value;
+              scheduleSave(false);
+            });
+          }
+
+          if (checkForm && checkInput) {
+            checkForm.addEventListener('submit', (e) => {
+              e.preventDefault();
+              const val = checkInput.value.trim();
+              if (!val) return;
+              tab.tabData.checklist.push({ text: val, done: false });
+              checkInput.value = '';
+              scheduleSave(true);
+              renderActiveViewport(true);
+            });
+          }
+
+          vp.querySelectorAll('[data-check-idx]').forEach(cb => {
+            cb.addEventListener('change', () => {
+              const i = Number(cb.getAttribute('data-check-idx'));
+              if (tab.tabData.checklist[i]) {
+                tab.tabData.checklist[i].done = cb.checked;
+                scheduleSave(true);
+                renderActiveViewport(true);
+              }
+            });
+          });
+
+          vp.querySelectorAll('[data-del-check]').forEach(delBtn => {
+            delBtn.addEventListener('click', () => {
+              const i = Number(delBtn.getAttribute('data-del-check'));
+              tab.tabData.checklist.splice(i, 1);
+              scheduleSave(true);
+              renderActiveViewport(true);
+            });
+          });
+        }
+
+        // -------------------------------------------------------------------
+        // 8. SMART IFRAME RENDERING + EMBED BLOCK BANNER & INSIDE-TAB NOTES
+        // -------------------------------------------------------------------
+        function buildExternalFrameHtml(tab) {
+          const likelyBlocked = isLikelyFrameBlocked(tab.url);
+          const data = tab.tabData || createDefaultTabData(tab.url);
+
+          return `
+            <div class="w-full h-full flex flex-col relative">
+              <!-- Embed / X-Frame Banner -->
+              <div id="frame-banner-${escapeAttr(tab.id)}" class="${likelyBlocked ? 'flex' : 'hidden'} flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-amber-500/15 border-b border-amber-500/30 text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <i data-lucide="shield-alert" class="w-4 h-4 text-amber-400 flex-shrink-0"></i>
+                  <span class="truncate"><strong>${escapeHtml(tab.title)}</strong> often blocks embedding inside frames. If blank, open directly in a new window.</span>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <a href="${escapeAttr(tab.url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-1">
+                    <span>Open in New Window</span>
+                    <i data-lucide="external-link" class="w-3 h-3"></i>
+                  </a>
+                  <button type="button" data-dismiss-banner="${escapeAttr(tab.id)}" class="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Live Iframe -->
+              <iframe
+                src="${escapeAttr(tab.url)}"
+                title="${escapeAttr(tab.title)}"
+                sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-modals"
+                referrerpolicy="no-referrer"
+                class="w-full flex-1 border-0 bg-white">
+              </iframe>
+
+              <!-- Inside-Tab Floating Notes Drawer -->
+              <div class="fixed bottom-4 right-4 z-20 flex flex-col items-end gap-2">
+                <div data-tab-drawer class="hidden w-72 rounded-2xl nova-card shadow-2xl p-3 space-y-2">
+                  <div class="flex items-center justify-between text-xs font-bold">
+                    <span>Tab Notes (${escapeHtml(tab.title)})</span>
+                    <button type="button" data-close-tab-drawer class="text-muted-nova hover:text-rose-400">
+                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                  <textarea data-drawer-notes rows="4" placeholder="Notes saved inside this tab..." class="nova-input w-full rounded-xl p-2 text-xs resize-none">${escapeHtml(data.notes || '')}</textarea>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  <a href="${escapeAttr(tab.url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full nova-card shadow-lg text-xs font-medium flex items-center gap-1.5 hover:border-indigo-500/40">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span>New Window</span>
+                  </a>
+                  <button type="button" data-toggle-tab-drawer class="px-3 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg text-xs font-semibold flex items-center gap-1.5">
+                    <i data-lucide="sticky-note" class="w-3.5 h-3.5"></i>
+                    <span>Tab Notes</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        function bindExternalFrameEvents(vp, tab) {
+          const dismissBtn = vp.querySelector('[data-dismiss-banner]');
+          if (dismissBtn) {
+            dismissBtn.addEventListener('click', () => {
+              const banner = $('frame-banner-' + tab.id);
+              if (banner) banner.classList.add('hidden');
+            });
+          }
+
+          const toggleDrawerBtn = vp.querySelector('[data-toggle-tab-drawer]');
+          const closeDrawerBtn = vp.querySelector('[data-close-tab-drawer]');
+          const drawer = vp.querySelector('[data-tab-drawer]');
+          const drawerTextarea = vp.querySelector('[data-drawer-notes]');
+
+          if (toggleDrawerBtn && drawer) {
+            toggleDrawerBtn.addEventListener('click', () => {
+              drawer.classList.toggle('hidden');
+              refreshIcons();
+            });
+          }
+          if (closeDrawerBtn && drawer) {
+            closeDrawerBtn.addEventListener('click', () => drawer.classList.add('hidden'));
+          }
+          if (drawerTextarea) {
+            drawerTextarea.addEventListener('input', () => {
+              tab.tabData.notes = drawerTextarea.value;
+              scheduleSave(false);
+            });
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // 9. ACCOUNT, SESSIONS & INTERNAL PAGES
+        // -------------------------------------------------------------------
+        function openAuthModal(mode = 'signin') {
+          const modal = $('auth-modal');
+          if (!modal) return;
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          switchAuthMode(mode);
+          renderSavedAccountsQuickList();
+          refreshIcons();
+        }
+
+        function closeAuthModal() {
+          const modal = $('auth-modal');
+          if (!modal) return;
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+
+        function switchAuthMode(mode) {
+          const isSignup = mode === 'signup';
+          const tabSignin = $('auth-tab-signin');
+          const tabSignup = $('auth-tab-signup');
+          const formSignin = $('signin-form');
+          const formSignup = $('signup-form');
+
+          if (tabSignin) {
+            tabSignin.className = isSignup
+              ? 'py-1.5 rounded-lg text-xs font-semibold text-muted-nova'
+              : 'py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white';
+          }
+          if (tabSignup) {
+            tabSignup.className = isSignup
+              ? 'py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white'
+              : 'py-1.5 rounded-lg text-xs font-semibold text-muted-nova';
+          }
+          if (formSignin) formSignin.classList.toggle('hidden', isSignup);
+          if (formSignup) formSignup.classList.toggle('hidden', !isSignup);
+        }
+
+        function renderSavedAccountsQuickList() {
+          const container = $('saved-accounts-quicklist');
+          if (!container) return;
+          const accounts = getAccounts();
+          if (accounts.length === 0) {
+            container.innerHTML = '<div class="text-[11px] text-muted-nova">No saved accounts yet. Create one to sync your tabs &amp; notes.</div>';
+            return;
+          }
+          container.innerHTML = `<div class="text-[10px] font-bold uppercase text-muted-nova">Saved Profiles</div>` + accounts.map(acc => `
+            <button type="button" data-quick-login="${escapeAttr(acc.id)}" class="w-full px-2.5 py-2 rounded-xl nova-elevated hover:border-indigo-500/40 flex items-center justify-between text-xs">
+              <span class="flex items-center gap-2 truncate">
+                <span class="w-5 h-5 rounded-full text-white flex items-center justify-center text-[11px]" style="background:${escapeAttr(acc.color || '#4f46e5')}">${escapeHtml(acc.badge || 'N')}</span>
+                <span class="font-medium truncate">${escapeHtml(acc.name)}</span>
+              </span>
+              <span class="text-[10px] font-mono text-muted-nova truncate max-w-[110px]">${escapeHtml(acc.email)}</span>
+            </button>
+          `).join('');
+
+          container.querySelectorAll('[data-quick-login]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              loginToAccount(btn.getAttribute('data-quick-login'));
+              closeAuthModal();
+            });
+          });
+        }
+
+        function loginToAccount(accountId) {
+          flushSaveNow();
+          const accounts = getAccounts();
+          const found = accounts.find(a => a.id === accountId);
+          if (!found) return;
+          state.currentUserId = found.id;
+          safeSetItem('nova_active_user_id', found.id);
+          loadCurrentProfile();
+          applyTheme(state.theme);
+          renderTabs();
+          renderPinnedBar();
+          renderActiveViewport(true);
+          updateToolbarState();
+          updateAccountChrome();
+          renderAiMessages();
+          showToast('Signed in as ' + found.name);
+        }
+
+        function signOutToGuest() {
+          flushSaveNow();
+          state.currentUserId = null;
+          safeSetItem('nova_active_user_id', '');
+          loadCurrentProfile();
+          applyTheme(state.theme);
+          renderTabs();
+          renderPinnedBar();
+          renderActiveViewport(true);
+          updateToolbarState();
+          updateAccountChrome();
+          renderAiMessages();
+          showToast('Switched to Guest mode');
+        }
+
+        function openSessionsModal() {
+          const modal = $('sessions-modal');
+          if (!modal) return;
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          renderSessionsModalList();
+          refreshIcons();
+        }
+
+        function closeSessionsModal() {
+          const modal = $('sessions-modal');
+          if (!modal) return;
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+
+        function saveNamedSession(sessionName) {
+          const cleanName = String(sessionName || '').trim() || ('Session ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          const snapshot = {
+            id: 'sess-' + Date.now().toString(36),
+            name: cleanName,
+            savedAt: new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            activeTabId: state.activeTabId,
+            tabs: state.tabs.map(t => ({
+              id: t.id,
+              url: t.url,
+              title: t.title,
+              history: [...t.history],
+              historyIndex: t.historyIndex,
+              tabData: JSON.parse(JSON.stringify(t.tabData || createDefaultTabData(t.url)))
+            }))
+          };
+          state.savedSessions.unshift(snapshot);
+          scheduleSave(true);
+          showToast('Saved session "' + cleanName + '"');
+        }
+
+        function restoreSession(sessionId) {
+          const sess = state.savedSessions.find(s => s.id === sessionId);
+          if (!sess || !Array.isArray(sess.tabs) || sess.tabs.length === 0) return;
+
+          const host = $('viewport-host');
+          if (host) host.innerHTML = '';
+
+          state.tabs = sess.tabs.map(raw => {
+            const tab = createTabObject(raw.url, raw.title, raw.tabData);
+            tab.id = 'tab-' + Math.random().toString(36).slice(2, 9);
+            if (Array.isArray(raw.history) && raw.history.length > 0) {
+              tab.history = [...raw.history];
+              tab.historyIndex = Math.max(0, Math.min(raw.history.length - 1, Number(raw.historyIndex || 0)));
+            }
+            return tab;
+          });
+          state.activeTabId = state.tabs[0].id;
+          renderTabs();
+          renderActiveViewport(true);
+          updateToolbarState();
+          scheduleSave(true);
+          showToast('Restored session "' + sess.name + '"');
+        }
+
+        function renderSessionsModalList() {
+          const list = $('sessions-list-container');
+          if (!list) return;
+          if (state.savedSessions.length === 0) {
+            list.innerHTML = '<div class="text-xs text-muted-nova py-6 text-center">No saved sessions yet. Save your current tabs above!</div>';
+            return;
+          }
+          list.innerHTML = state.savedSessions.map(s => `
+            <div class="nova-elevated rounded-2xl p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold truncate">${escapeHtml(s.name)}</div>
+                <div class="text-[10px] font-mono text-muted-nova">${(s.tabs || []).length} tabs • ${escapeHtml(s.savedAt || '')}</div>
+              </div>
+              <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button type="button" data-restore-sess="${escapeAttr(s.id)}" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Restore</button>
+                <button type="button" data-del-sess="${escapeAttr(s.id)}" class="p-1.5 rounded-lg text-muted-nova hover:text-rose-400">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `).join('');
+
+          list.querySelectorAll('[data-restore-sess]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              restoreSession(btn.getAttribute('data-restore-sess'));
+              closeSessionsModal();
+            });
+          });
+          list.querySelectorAll('[data-del-sess]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-del-sess');
+              state.savedSessions = state.savedSessions.filter(s => s.id !== id);
+              scheduleSave(true);
+              renderSessionsModalList();
+            });
+          });
+          refreshIcons();
+        }
+
+        function buildAccountTabHtml() {
+          const user = getCurrentUser();
+          return `
+            <div class="max-w-2xl mx-auto px-4 py-8 space-y-5">
+              <div class="nova-card rounded-3xl p-5 space-y-4">
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <h1 class="text-lg font-bold">${user ? escapeHtml(user.name) : 'Guest Profile'}</h1>
+                    <p class="text-xs font-mono text-muted-nova">${user ? escapeHtml(user.email) : 'Not signed in — data stored locally'}</p>
+                  </div>
+                  <button type="button" data-acct-auth class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+                    ${user ? 'Switch Account' : 'Sign In / Create Account'}
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2.5 text-center">
+                  <div class="nova-elevated rounded-2xl p-3">
+                    <div class="text-base font-bold">${state.tabs.length}</div>
+                    <div class="text-[11px] text-muted-nova">Open Tabs</div>
+                  </div>
+                  <div class="nova-elevated rounded-2xl p-3">
+                    <div class="text-base font-bold">${state.savedSessions.length}</div>
+                    <div class="text-[11px] text-muted-nova">Sessions</div>
+                  </div>
+                  <div class="nova-elevated rounded-2xl p-3">
+                    <div class="text-base font-bold">${state.pinnedSites.length}</div>
+                    <div class="text-[11px] text-muted-nova">Pinned Sites</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="nova-card rounded-3xl p-5 space-y-3">
+                <h2 class="text-sm font-bold">Optional Gemini API Key (for Nova AI)</h2>
+                <p class="text-xs text-muted-nova">Nova AI works smartly out-of-the-box, or you can paste a Gemini API key to call live Gemini responses.</p>
+                <div class="flex items-center gap-2">
+                  <input type="password" data-gemini-key-input value="${escapeAttr(state.geminiApiKey || '')}" placeholder="AIza..." class="nova-input flex-1 h-9 px-3 rounded-xl text-xs font-mono" />
+                  <button type="button" data-save-gemini-key class="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Save Key</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        function bindAccountTabEvents(vp) {
+          const authBtn = vp.querySelector('[data-acct-auth]');
+          const keyInput = vp.querySelector('[data-gemini-key-input]');
+          const saveKeyBtn = vp.querySelector('[data-save-gemini-key]');
+          if (authBtn) authBtn.addEventListener('click', () => openAuthModal('signin'));
+          if (saveKeyBtn && keyInput) {
+            saveKeyBtn.addEventListener('click', () => {
+              state.geminiApiKey = keyInput.value.trim();
+              safeSetItem('nova_gemini_api_key', state.geminiApiKey);
+              showToast(state.geminiApiKey ? 'Gemini API key saved' : 'Cleared Gemini API key');
+            });
+          }
+        }
+
+        function buildSessionsTabHtml() {
+          return `
+            <div class="max-w-3xl mx-auto px-4 py-8 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h1 class="text-lg font-bold">Saved Tab Sessions</h1>
+                  <p class="text-xs text-muted-nova">Restore full workspaces with tab notes and checklists</p>
+                </div>
+                <button type="button" data-page-save-session class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+                  Snapshot Current Tabs
+                </button>
+              </div>
+              <div id="fullpage-sessions-list" class="space-y-2"></div>
+            </div>
+          `;
+        }
+
+        function bindSessionsTabEvents(vp) {
+          const btn = vp.querySelector('[data-page-save-session]');
+          const list = vp.querySelector('#fullpage-sessions-list');
+          const renderList = () => {
+            if (!list) return;
+            if (state.savedSessions.length === 0) {
+              list.innerHTML = '<div class="nova-card rounded-2xl p-6 text-xs text-muted-nova text-center">No saved sessions yet.</div>';
+              return;
+            }
+            list.innerHTML = state.savedSessions.map(s => `
+              <div class="nova-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-bold">${escapeHtml(s.name)}</div>
+                  <div class="text-[11px] font-mono text-muted-nova">${(s.tabs || []).length} tabs • ${escapeHtml(s.savedAt || '')}</div>
+                </div>
+                <button type="button" data-restore-full="${escapeAttr(s.id)}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Restore</button>
+              </div>
+            `).join('');
+            list.querySelectorAll('[data-restore-full]').forEach(b => {
+              b.addEventListener('click', () => restoreSession(b.getAttribute('data-restore-full')));
+            });
+          };
+          renderList();
+          if (btn) {
+            btn.addEventListener('click', () => {
+              const name = window.prompt('Name this session:', 'Workspace ' + (state.savedSessions.length + 1));
+              if (!name) return;
+              saveNamedSession(name);
+              renderList();
+            });
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // 10. NOVA AI ASSISTANT (SMART, CODER, STUDY BUDDY + TAB AWARENESS)
+        // -------------------------------------------------------------------
+        function toggleAiPanel(forceState = null) {
+          const panel = $('nova-ai-sidebar');
+          if (!panel) return;
+          const nextOpen = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+          state.aiPanelOpen = nextOpen;
+          panel.classList.toggle('hidden', !nextOpen);
+          panel.classList.toggle('flex', nextOpen);
+          if (nextOpen) {
+            renderAiMessages();
+            updateAiContextHeader();
+            refreshIcons();
+          }
+        }
+
+        function setAiMode(mode) {
+          if (!['smart', 'coder', 'study'].includes(mode)) return;
+          state.aiMode = mode;
+          const badge = $('ai-mode-badge');
+          const labels = { smart: 'Smart', coder: 'Coder', study: 'Study Buddy' };
+          if (badge) badge.textContent = labels[mode];
+
+          document.querySelectorAll('.ai-mode-btn').forEach(btn => {
+            const active = btn.getAttribute('data-ai-mode') === mode;
+            btn.className = active
+              ? 'ai-mode-btn px-2 py-1 rounded-lg bg-indigo-600 text-white font-medium'
+              : 'ai-mode-btn px-2 py-1 rounded-lg text-muted-nova hover:bg-black/5 dark:hover:bg-white/5 font-medium';
+          });
+        }
+
+        function updateAiContextHeader() {
+          const line = $('ai-tab-context-line');
+          const toggleBtn = $('btn-ai-context-toggle');
+          const tab = getActiveTab();
+          if (toggleBtn) {
+            toggleBtn.textContent = state.aiIncludeContext ? 'Tab Context: ON' : 'Tab Context: OFF';
+            toggleBtn.className = state.aiIncludeContext
+              ? 'px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium'
+              : 'px-2 py-1 rounded-lg nova-elevated text-muted-nova font-medium';
+          }
+          if (line) {
+            if (!state.aiIncludeContext || !tab) {
+              line.textContent = 'Tab context paused';
+            } else {
+              line.textContent = `Active: ${tab.title} (${tab.url})`;
+            }
+          }
+        }
+
+        function renderAiMessages() {
+          const targets = [$('ai-messages-list'), $('fullpage-ai-messages')].filter(Boolean);
+          if (targets.length === 0) return;
+
+          const html = state.aiMessages.map(m => {
+            const isUser = m.role === 'user';
+            return `
+              <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[88%] rounded-2xl px-3 py-2 leading-relaxed whitespace-pre-wrap ${
+                  isUser
+                    ? 'bg-indigo-600 text-white'
+                    : 'nova-elevated'
+                }">${escapeHtml(m.text)}</div>
+              </div>
+            `;
+          }).join('');
+
+          targets.forEach(el => {
+            el.innerHTML = html;
+            el.scrollTop = el.scrollHeight;
+          });
+        }
+
+        function executeBrowserCommandIfRequested(promptText) {
+          const lower = promptText.toLowerCase();
+          const tab = getActiveTab();
+
+          if (lower.includes('open purevoice')) {
+            createNewTab('https://purevoice-studio-v2-1jwq.netlify.app', 'PureVoice Studio');
+            return 'Opened **PureVoice Studio** in a new tab.';
+          }
+          if (lower.includes('open pet peace')) {
+            createNewTab('https://pet-peace.netlify.app', 'Pet Peace');
+            return 'Opened **Pet Peace** in a new tab.';
+          }
+          if ((lower.includes('add') || lower.includes('save')) && lower.includes('note') && tab) {
+            const noteLine = `[Nova AI ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}] ${promptText}`;
+            tab.tabData.notes = tab.tabData.notes ? tab.tabData.notes + '\n' + noteLine : noteLine;
+            scheduleSave(true);
+            return `Added that note directly inside your active tab (**${tab.title}**).`;
+          }
+          return null;
+        }
+
+        async function generateNovaAiReply(userPrompt) {
+          const actionNote = executeBrowserCommandIfRequested(userPrompt);
+          const tab = getActiveTab();
+          const ctxSummary = state.aiIncludeContext && tab
+            ? `Active Tab: "${tab.title}" (${tab.url}). Tab Notes: "${(tab.tabData && tab.tabData.notes) || 'None'}". Open Tabs Count: ${state.tabs.length}.`
+            : 'Tab context disabled.';
+
+          if (state.geminiApiKey) {
+            try {
+              const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(state.geminiApiKey);
+              const systemHint = `You are Nova AI inside Nova Browser. Mode: ${state.aiMode}. ${ctxSummary}`;
+              const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [
+                    { role: 'user', parts: [{ text: `${systemHint}\n\nUser: ${userPrompt}` }] }
+                  ]
+                })
+              });
+              if (res.ok) {
+                const json = await res.json();
+                const reply = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (reply) {
+                  return actionNote ? `${actionNote}\n\n${reply}` : reply;
+                }
+              }
+            } catch (_) {
+              // Fall back cleanly to local smart response
+            }
+          }
+
+          const modePrefix = {
+            smart: '[Nova AI • Smart]',
+            coder: '[Nova AI • Coder]',
+            study: '[Nova AI • Study Buddy]'
+          }[state.aiMode];
+
+          const lower = userPrompt.toLowerCase();
+          let body = '';
+
+          if (lower.includes('summarize')) {
+            body = tab
+              ? `You are currently on **${tab.title}** (${tab.url}). Saved notes in this tab: "${(tab.tabData && tab.tabData.notes) || 'No notes written yet'}". You have ${state.tabs.length} open tab(s) across your session.`
+              : 'No active tab selected.';
+          } else if (lower.includes('suggest') || lower.includes('next')) {
+            body = `1. Jump to **PureVoice Studio** or **Pet Peace** from your pinned bar.\n2. Jot down key takeaways in **This Tab's Notes** so they persist automatically.\n3. Save a named workspace session via **Sessions** before switching accounts.`;
+          } else if (state.aiMode === 'coder') {
+            body = `Here is a clean approach for "${userPrompt}":\n• Keep DOM updates batched and guard storage/DOM calls with try/catch.\n• Use small, single-responsibility functions and avoid heavy layout thrashing.`;
+          } else if (state.aiMode === 'study') {
+            body = `Let's break "${userPrompt}" down step-by-step:\n1. Core concept: Identify the main rule or mechanism.\n2. Example: Test it with a small concrete case.\n3. Recall check: Explain it back in one sentence in your Tab Notes.`;
+          } else {
+            body = `Got it — regarding "${userPrompt}": ${ctxSummary}\n\nTip: You can add a Gemini API key in **Nova Account** (nova://account) for live cloud LLM replies, or ask me to open pinned apps or add tab notes.`;
+          }
+
+          return actionNote ? `${actionNote}\n\n${modePrefix}\n${body}` : `${modePrefix}\n${body}`;
+        }
+
+        async function handleAiPromptSubmit(promptText) {
+          const clean = String(promptText || '').trim();
+          if (!clean) return;
+          state.aiMessages.push({ role: 'user', text: clean });
+          renderAiMessages();
+          scheduleSave(false);
+
+          const reply = await generateNovaAiReply(clean);
+          state.aiMessages.push({ role: 'assistant', text: reply });
+          renderAiMessages();
+          scheduleSave(true);
+        }
+
+        function buildFullAiTabHtml() {
+          return `
+            <div class="max-w-3xl mx-auto h-full px-4 py-6 flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h1 class="text-lg font-bold">Nova AI Studio</h1>
+                  <p class="text-xs text-muted-nova">Full-view assistant aware of your active tab &amp; saved notes</p>
+                </div>
+                <button type="button" data-fullai-dock class="px-3 py-1.5 rounded-xl nova-elevated text-xs font-medium">Dock Side Panel</button>
+              </div>
+              <div id="fullpage-ai-messages" class="flex-1 overflow-y-auto nova-card rounded-2xl p-4 space-y-3 text-xs"></div>
+              <form id="fullpage-ai-form" class="flex items-center gap-2">
+                <input id="fullpage-ai-input" type="text" placeholder="Ask Nova AI..." class="nova-input flex-1 h-10 px-4 rounded-xl text-xs" />
+                <button type="submit" class="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Send</button>
+              </form>
+            </div>
+          `;
+        }
+
+        function bindFullAiTabEvents(vp) {
+          renderAiMessages();
+          const dockBtn = vp.querySelector('[data-fullai-dock]');
+          const form = vp.querySelector('#fullpage-ai-form');
+          const input = vp.querySelector('#fullpage-ai-input');
+          if (dockBtn) {
+            dockBtn.addEventListener('click', () => toggleAiPanel(true));
+          }
+          if (form && input) {
+            form.addEventListener('submit', (e) => {
+              e.preventDefault();
+              const v = input.value;
+              input.value = '';
+              handleAiPromptSubmit(v);
+            });
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // 11. WIRE ALL EVENT LISTENERS & BOOTSTRAP BROWSER
+        // -------------------------------------------------------------------
+        function bindAllEvents() {
+          // New tab & tab switcher
+          const newTabBtn = $('btn-new-tab');
+          if (newTabBtn) newTabBtn.addEventListener('click', () => createNewTab('nova://newtab', 'New Tab'));
+
+          const switcherBtn = $('btn-tab-switcher');
+          const switcherMenu = $('tab-switcher-menu');
+          if (switcherBtn && switcherMenu) {
+            switcherBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const willShow = switcherMenu.classList.contains('hidden');
+              if (willShow) renderTabSwitcherMenu();
+              switcherMenu.classList.toggle('hidden', !willShow);
+            });
+          }
+
+          // Navigation buttons
+          const backBtn = $('btn-back');
+          const fwdBtn = $('btn-forward');
+          const reloadBtn = $('btn-reload');
+          const homeBtn = $('btn-home');
+          if (backBtn) backBtn.addEventListener('click', goBack);
+          if (fwdBtn) fwdBtn.addEventListener('click', goForward);
+          if (reloadBtn) reloadBtn.addEventListener('click', reloadActiveTab);
+          if (homeBtn) homeBtn.addEventListener('click', () => navigateActiveTab('nova://newtab', 'New Tab'));
+
+          // Omnibox submit
+          const omniForm = $('omnibox-form');
+          const omniInput = $('omnibox-input');
+          if (omniForm && omniInput) {
+            omniForm.addEventListener('submit', (e) => {
+              e.preventDefault();
+              navigateActiveTab(omniInput.value);
+              omniInput.blur();
+            });
+          }
+
+          // Bookmark & Pin current page
+          const bmBtn = $('btn-bookmark');
+          if (bmBtn) {
+            bmBtn.addEventListener('click', () => {
+              const tab = getActiveTab();
+              if (!tab) return;
+              const exists = state.bookmarks.some(b => b.url === tab.url);
+              if (exists) {
+                state.bookmarks = state.bookmarks.filter(b => b.url !== tab.url);
+                showToast('Removed bookmark');
+              } else {
+                state.bookmarks.unshift({ title: tab.title, url: tab.url });
+                showToast('Bookmarked ' + tab.title);
+              }
+              updateToolbarState();
+              scheduleSave(true);
+            });
+          }
+
+          const pinCurrBtn = $('btn-pin-current');
+          if (pinCurrBtn) {
+            pinCurrBtn.addEventListener('click', () => {
+              const tab = getActiveTab();
+              if (!tab || tab.url.startsWith('nova://')) {
+                showToast('Navigate to a website first');
+                return;
+              }
+              const exists = state.pinnedSites.some(p => p.url === tab.url);
+              if (exists) {
+                state.pinnedSites = state.pinnedSites.filter(p => p.url !== tab.url);
+                showToast('Unpinned ' + tab.title);
+              } else {
+                addPinnedSite(tab.title, tab.url);
+              }
+              renderPinnedBar();
+              updateToolbarState();
+              scheduleSave(true);
+            });
+          }
+
+          // Theme & Sessions buttons
+          const themeBtn = $('btn-cycle-theme');
+          if (themeBtn) themeBtn.addEventListener('click', cycleTheme);
+
+          const quickSessBtn = $('btn-quick-sessions');
+          if (quickSessBtn) quickSessBtn.addEventListener('click', openSessionsModal);
+
+          const popSessBtn = $('btn-open-sessions-modal');
+          if (popSessBtn) {
+            popSessBtn.addEventListener('click', () => {
+              $('account-popover')?.classList.add('hidden');
+              openSessionsModal();
+            });
+          }
+
+          // Account popover & modal
+          const acctBtn = $('btn-account');
+          const acctPop = $('account-popover');
+          if (acctBtn && acctPop) {
+            acctBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              acctPop.classList.toggle('hidden');
+              refreshIcons();
+            });
+          }
+
+          const openAuthBtn = $('btn-open-auth-modal');
+          if (openAuthBtn) {
+            openAuthBtn.addEventListener('click', () => {
+              acctPop?.classList.add('hidden');
+              openAuthModal('signin');
+            });
+          }
+
+          const openAcctPageBtn = $('btn-open-account-page');
+          if (openAcctPageBtn) {
+            openAcctPageBtn.addEventListener('click', () => {
+              acctPop?.classList.add('hidden');
+              createNewTab('nova://account', 'Nova Account');
+            });
+          }
+
+          const signOutBtn = $('btn-sign-out');
+          if (signOutBtn) {
+            signOutBtn.addEventListener('click', () => {
+              acctPop?.classList.add('hidden');
+              signOutToGuest();
+            });
+          }
+
+          $('btn-close-auth-modal')?.addEventListener('click', closeAuthModal);
+          $('auth-tab-signin')?.addEventListener('click', () => {
+            switchAuthMode('signin');
+            renderSavedAccountsQuickList();
+          });
+          $('auth-tab-signup')?.addEventListener('click', () => switchAuthMode('signup'));
+
+          document.querySelectorAll('.signup-badge-btn').forEach(b => {
+            b.addEventListener('click', () => {
+              state.selectedSignupBadge = b.getAttribute('data-badge') || '🚀';
+              document.querySelectorAll('.signup-badge-btn').forEach(x => {
+                x.className = x === b
+                  ? 'signup-badge-btn w-7 h-7 rounded-lg bg-indigo-600 text-white text-xs'
+                  : 'signup-badge-btn w-7 h-7 rounded-lg nova-elevated text-xs';
+              });
+            });
+          });
+
+          document.querySelectorAll('.signup-color-btn').forEach(c => {
+            c.addEventListener('click', () => {
+              state.selectedSignupColor = c.getAttribute('data-color') || '#4f46e5';
+              document.querySelectorAll('.signup-color-btn').forEach(x => {
+                x.classList.toggle('ring-2', x === c);
+                x.classList.toggle('ring-offset-2', x === c);
+                x.classList.toggle('ring-indigo-400', x === c);
+              });
+            });
+          });
+
+          $('signin-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const ident = ($('signin-identifier')?.value || '').trim().toLowerCase();
+            if (!ident) return;
+            const accounts = getAccounts();
+            const match = accounts.find(a =>
+              a.email.toLowerCase() === ident || a.name.toLowerCase() === ident
+            );
+            if (match) {
+              loginToAccount(match.id);
+              closeAuthModal();
+            } else {
+              showToast('Account not found — try Create Account');
+            }
+          });
+
+          $('signup-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = ($('signup-name')?.value || '').trim();
+            const email = ($('signup-email')?.value || '').trim();
+            if (!name || !email) return;
+
+            flushSaveNow();
+            const accounts = getAccounts();
+            const existing = accounts.find(a => a.email.toLowerCase() === email.toLowerCase());
+            if (existing) {
+              loginToAccount(existing.id);
+              closeAuthModal();
+              return;
+            }
+
+            const newAccount = {
+              id: 'acct-' + Date.now().toString(36),
+              name,
+              email,
+              badge: state.selectedSignupBadge,
+              color: state.selectedSignupColor,
+              data: buildProfilePayload()
+            };
+            accounts.unshift(newAccount);
+            setAccounts(accounts);
+            loginToAccount(newAccount.id);
+            closeAuthModal();
+          });
+
+          // Sessions modal bindings
+          $('btn-close-sessions-modal')?.addEventListener('click', closeSessionsModal);
+          $('save-session-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inp = $('session-name-input');
+            if (!inp) return;
+            saveNamedSession(inp.value);
+            inp.value = '';
+            renderSessionsModalList();
+          });
+
+          // Nova AI bindings
+          $('btn-toggle-ai')?.addEventListener('click', () => toggleAiPanel());
+          $('btn-ai-close')?.addEventListener('click', () => toggleAiPanel(false));
+          $('btn-ai-fullpage')?.addEventListener('click', () => {
+            toggleAiPanel(false);
+            createNewTab('nova://ai', 'Nova AI Studio');
+          });
+          $('btn-ai-clear')?.addEventListener('click', () => {
+            state.aiMessages = [
+              { role: 'assistant', text: 'Chat cleared. How can Nova AI help you next?' }
+            ];
+            renderAiMessages();
+            scheduleSave(true);
+          });
+
+          document.querySelectorAll('.ai-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => setAiMode(btn.getAttribute('data-ai-mode')));
+          });
+
+          $('btn-ai-context-toggle')?.addEventListener('click', () => {
+            state.aiIncludeContext = !state.aiIncludeContext;
+            updateAiContextHeader();
+          });
+
+          document.querySelectorAll('.ai-quick-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+              const prompt = chip.getAttribute('data-ai-prompt');
+              if (prompt) {
+                toggleAiPanel(true);
+                handleAiPromptSubmit(prompt);
+              }
+            });
+          });
+
+          $('ai-composer-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inp = $('ai-composer-input');
+            if (!inp) return;
+            const text = inp.value;
+            inp.value = '';
+            handleAiPromptSubmit(text);
+          });
+
+          // Outside click closes popovers
+          document.addEventListener('click', (e) => {
+            if (switcherMenu && !switcherMenu.classList.contains('hidden')) {
+              if (!e.target.closest('#btn-tab-switcher') && !e.target.closest('#tab-switcher-menu')) {
+                switcherMenu.classList.add('hidden');
+              }
+            }
+            if (acctPop && !acctPop.classList.contains('hidden')) {
+              if (!e.target.closest('#btn-account') && !e.target.closest('#account-popover')) {
+                acctPop.classList.add('hidden');
+              }
+            }
+          });
+        }
+
+        // Boot sequence
+        loadCurrentProfile();
+        applyTheme(state.theme);
+        bindAllEvents();
+        renderTabs();
+        renderPinnedBar();
+        renderActiveViewport(true);
+        updateToolbarState();
+        updateAccountChrome();
+        refreshIcons();
+      } catch (err) {
+        console.error('Nova Browser boot recovery:', err);
+        try {
+          const host = document.getElementById('viewport-host');
+          if (host) {
+            host.innerHTML = '<div class="p-6 text-xs font-mono">Nova Browser recovered safely. Click + to open a new tab.</div>';
+          }
+        } catch (_) {}
+      }
+    });
+  </script>
+</body>
+</html>
